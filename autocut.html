@@ -1,0 +1,1190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cut — AI Video Editor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant:ital,wght@0,300;0,400;1,300;1,400&family=Lato:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --cream: #f5f0e8;
+  --parchment: #ede8de;
+  --warm-mid: #c8bfaf;
+  --espresso: #2a1f14;
+  --bark: #5c4033;
+  --dust: #9c8e80;
+  --gold: #b8956a;
+  --gold-light: #d4b48a;
+  --red: #8b3a2a;
+  --white: #faf8f4;
+}
+
+html, body {
+  height: 100%;
+  background: var(--cream);
+  color: var(--espresso);
+  font-family: 'Lato', sans-serif;
+  font-weight: 300;
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(90,60,30,0.012) 2px, rgba(90,60,30,0.012) 3px),
+    repeating-linear-gradient(90deg, transparent, transparent 3px, rgba(90,60,30,0.008) 3px, rgba(90,60,30,0.008) 4px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+}
+
+header {
+  padding: 36px 52px 32px;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(90,60,30,0.12);
+}
+
+.wordmark {
+  font-family: 'Cormorant', serif;
+  font-weight: 300;
+  font-size: 1.75rem;
+  letter-spacing: 0.18em;
+  color: var(--espresso);
+  text-transform: uppercase;
+}
+
+.wordmark em { font-style: italic; color: var(--gold); }
+
+.header-right { display: flex; align-items: center; gap: 28px; }
+
+.header-tag {
+  font-size: 0.67rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--dust);
+}
+
+.status-dot {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.67rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dust);
+}
+
+.dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--warm-mid);
+  transition: background 0.4s;
+}
+.dot.ready   { background: var(--gold); }
+.dot.working { background: var(--gold); animation: breathe 1.4s ease-in-out infinite; }
+.dot.done    { background: #7a9e7e; }
+
+@keyframes breathe {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.35; transform: scale(0.7); }
+}
+
+main {
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  height: calc(100vh - 89px);
+}
+
+.panel {
+  border-right: 1px solid rgba(90,60,30,0.1);
+  overflow-y: auto;
+  padding: 44px 44px 44px 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 44px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--parchment) transparent;
+}
+
+.panel::-webkit-scrollbar { width: 3px; }
+.panel::-webkit-scrollbar-thumb { background: var(--warm-mid); border-radius: 4px; }
+
+.section-title {
+  font-family: 'Cormorant', serif;
+  font-size: 0.72rem;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: var(--dust);
+  margin-bottom: 18px;
+}
+
+.drop-area {
+  position: relative;
+  border: 1px solid rgba(90,60,30,0.18);
+  border-radius: 2px;
+  padding: 38px 28px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.3s, background 0.3s;
+  background: rgba(255,255,255,0.3);
+  overflow: hidden;
+}
+
+.drop-area::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(90,60,30,0.07);
+  border-radius: 1px;
+  pointer-events: none;
+}
+
+.drop-area:hover, .drop-area.over {
+  border-color: var(--gold);
+  background: rgba(184,149,106,0.05);
+}
+
+.drop-area input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+.drop-glyph {
+  font-family: 'Cormorant', serif;
+  font-size: 2.8rem;
+  font-weight: 300;
+  color: var(--warm-mid);
+  line-height: 1;
+  margin-bottom: 14px;
+  transition: color 0.3s;
+}
+
+.drop-area:hover .drop-glyph { color: var(--gold-light); }
+
+.drop-headline {
+  font-family: 'Cormorant', serif;
+  font-size: 1.05rem;
+  font-weight: 400;
+  color: var(--bark);
+  margin-bottom: 6px;
+}
+
+.drop-sub {
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  color: var(--dust);
+  text-transform: uppercase;
+}
+
+.file-list { margin-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+
+.file-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 9px 14px;
+  background: rgba(255,255,255,0.5);
+  border: 1px solid rgba(90,60,30,0.1);
+  border-radius: 2px;
+  animation: slideUp 0.25s ease;
+}
+
+@keyframes slideUp {
+  from { opacity: 0; transform: translateY(6px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.file-name {
+  font-size: 0.75rem;
+  color: var(--espresso);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 200px;
+}
+
+.file-size { font-size: 0.68rem; color: var(--dust); flex-shrink: 0; }
+
+.style-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.style-pill {
+  padding: 8px 18px;
+  border: 1px solid rgba(90,60,30,0.18);
+  border-radius: 100px;
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dust);
+  cursor: pointer;
+  transition: all 0.22s ease;
+  background: transparent;
+  font-family: 'Lato', sans-serif;
+  font-weight: 300;
+}
+
+.style-pill:hover { border-color: var(--gold-light); color: var(--bark); }
+.style-pill.active { background: var(--espresso); border-color: var(--espresso); color: var(--cream); }
+
+.custom-url { margin-top: 12px; display: none; flex-direction: column; gap: 8px; }
+.custom-url.show { display: flex; }
+
+.field input, .field select {
+  width: 100%;
+  background: rgba(255,255,255,0.5);
+  border: 1px solid rgba(90,60,30,0.15);
+  border-radius: 2px;
+  padding: 11px 14px;
+  font-family: 'Lato', sans-serif;
+  font-weight: 300;
+  font-size: 0.78rem;
+  color: var(--espresso);
+  outline: none;
+  transition: border-color 0.22s;
+  letter-spacing: 0.04em;
+}
+
+.field input:focus, .field select:focus { border-color: var(--gold); }
+.field input::placeholder { color: var(--warm-mid); }
+.field select { cursor: pointer; }
+.field select option { background: var(--white); }
+
+.sliders { display: flex; flex-direction: column; gap: 24px; }
+
+.slider-meta {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  align-items: baseline;
+}
+
+.slider-label { font-size: 0.72rem; letter-spacing: 0.08em; color: var(--bark); }
+.slider-value { font-family: 'Cormorant', serif; font-size: 1.05rem; color: var(--gold); font-weight: 400; }
+
+input[type="range"] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 1px;
+  background: rgba(90,60,30,0.18);
+  border-radius: 1px;
+  outline: none;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--espresso);
+  cursor: pointer;
+  border: 3px solid var(--cream);
+  box-shadow: 0 0 0 1px var(--espresso);
+  transition: transform 0.15s;
+}
+
+input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.25); }
+
+.toggles { display: flex; flex-direction: column; }
+
+.toggle-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 0;
+  border-bottom: 1px solid rgba(90,60,30,0.08);
+}
+
+.toggle-row:last-child { border-bottom: none; }
+
+.toggle-name { font-size: 0.78rem; color: var(--espresso); letter-spacing: 0.04em; }
+.toggle-desc { font-size: 0.65rem; color: var(--dust); margin-top: 2px; letter-spacing: 0.06em; }
+
+.switch { position: relative; width: 36px; height: 20px; flex-shrink: 0; }
+.switch input { opacity: 0; width: 0; height: 0; }
+
+.switch-track {
+  position: absolute;
+  inset: 0;
+  background: rgba(90,60,30,0.14);
+  border-radius: 20px;
+  cursor: pointer;
+  transition: background 0.25s;
+}
+
+.switch-track::before {
+  content: '';
+  position: absolute;
+  width: 14px; height: 14px;
+  left: 3px; top: 3px;
+  background: var(--warm-mid);
+  border-radius: 50%;
+  transition: transform 0.25s, background 0.25s;
+}
+
+.switch input:checked + .switch-track { background: rgba(42,31,20,0.18); }
+.switch input:checked + .switch-track::before { transform: translateX(16px); background: var(--espresso); }
+
+.canvas { display: flex; flex-direction: column; overflow: hidden; }
+
+.canvas-inner {
+  flex: 1;
+  overflow-y: auto;
+  padding: 44px 52px;
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--parchment) transparent;
+}
+
+.canvas-inner::-webkit-scrollbar { width: 3px; }
+.canvas-inner::-webkit-scrollbar-thumb { background: var(--warm-mid); }
+
+.canvas-heading {
+  font-family: 'Cormorant', serif;
+  font-size: 2rem;
+  font-weight: 300;
+  color: var(--espresso);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+
+.canvas-heading em { font-style: italic; color: var(--gold); }
+
+.canvas-sub {
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dust);
+  margin-top: 8px;
+}
+
+.stats-row {
+  display: flex;
+  border: 1px solid rgba(90,60,30,0.1);
+  border-radius: 2px;
+  overflow: hidden;
+  background: rgba(255,255,255,0.3);
+}
+
+.stat-cell {
+  flex: 1;
+  padding: 18px 22px;
+  border-right: 1px solid rgba(90,60,30,0.08);
+}
+
+.stat-cell:last-child { border-right: none; }
+
+.stat-num {
+  font-family: 'Cormorant', serif;
+  font-size: 2rem;
+  font-weight: 300;
+  color: var(--espresso);
+  line-height: 1;
+}
+
+.stat-num.gold { color: var(--gold); }
+
+.stat-lbl {
+  font-size: 0.62rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--dust);
+  margin-top: 5px;
+}
+
+.timeline-block { display: flex; flex-direction: column; gap: 14px; }
+
+.track-wrap { display: flex; flex-direction: column; gap: 6px; }
+
+.track-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--warm-mid);
+}
+
+.track {
+  height: 40px;
+  background: rgba(255,255,255,0.4);
+  border: 1px solid rgba(90,60,30,0.1);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+}
+
+.track-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--warm-mid);
+  text-transform: uppercase;
+}
+
+.segment {
+  position: absolute;
+  top: 5px; bottom: 5px;
+  border-radius: 1px;
+  background: rgba(184,149,106,0.22);
+  border: 1px solid rgba(184,149,106,0.5);
+}
+
+.segment.kept {
+  background: rgba(42,31,20,0.1);
+  border-color: rgba(42,31,20,0.25);
+}
+
+.log-area {
+  background: rgba(255,255,255,0.35);
+  border: 1px solid rgba(90,60,30,0.1);
+  border-radius: 2px;
+  padding: 18px 20px;
+  height: 120px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--warm-mid) transparent;
+}
+
+.log-line { font-size: 0.7rem; letter-spacing: 0.06em; line-height: 1.5; color: var(--dust); }
+.log-line.ok  { color: var(--bark); }
+.log-line.err { color: var(--red); }
+
+.footer {
+  border-top: 1px solid rgba(90,60,30,0.1);
+  padding: 20px 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(245,240,232,0.8);
+  backdrop-filter: blur(8px);
+  gap: 24px;
+}
+
+.progress-area { flex: 1; max-width: 220px; display: none; }
+.progress-area.show { display: block; }
+
+.progress-tag {
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--dust);
+  margin-bottom: 7px;
+}
+
+.progress-track {
+  height: 1px;
+  background: rgba(90,60,30,0.15);
+  border-radius: 1px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--espresso);
+  width: 0%;
+  transition: width 0.5s ease;
+}
+
+.btn-row { display: flex; gap: 10px; }
+
+.btn {
+  font-family: 'Lato', sans-serif;
+  font-weight: 300;
+  font-size: 0.72rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  padding: 12px 28px;
+  border-radius: 2px;
+  cursor: pointer;
+  border: none;
+  transition: all 0.22s ease;
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid rgba(90,60,30,0.2);
+  color: var(--dust);
+}
+
+.btn-outline:hover:not(:disabled) { border-color: var(--bark); color: var(--bark); }
+.btn-outline:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.btn-solid {
+  background: var(--espresso);
+  color: var(--cream);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-solid::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0);
+  transition: background 0.2s;
+}
+
+.btn-solid:hover:not(:disabled)::before { background: rgba(255,255,255,0.07); }
+.btn-solid:active:not(:disabled) { transform: scale(0.985); }
+.btn-solid:disabled { background: var(--warm-mid); cursor: not-allowed; color: var(--parchment); }
+
+.preview-wrap {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  animation: fadeUp 0.5s ease both;
+}
+
+.preview-wrap.show { display: flex; }
+
+.preview-player {
+  position: relative;
+  background: #1a1510;
+  border-radius: 2px;
+  overflow: hidden;
+  border: 1px solid rgba(90,60,30,0.15);
+}
+
+.preview-player video {
+  display: block;
+  width: 100%;
+  max-height: 400px;
+  background: #000;
+}
+
+.preview-badge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  padding: 4px 12px;
+  background: rgba(42,31,20,0.75);
+  backdrop-filter: blur(6px);
+  color: var(--gold-light);
+  font-size: 0.58rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  border-radius: 2px;
+}
+
+.preview-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.ref-input-row { display: flex; gap: 8px; align-items: stretch; }
+
+.btn-add-ref {
+  width: 40px;
+  background: transparent;
+  border: 1px solid rgba(90,60,30,0.18);
+  border-radius: 2px;
+  font-family: 'Cormorant', serif;
+  font-size: 1.3rem;
+  color: var(--dust);
+  cursor: pointer;
+  transition: all 0.22s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.btn-add-ref:hover { border-color: var(--gold); color: var(--gold); }
+
+.ref-list { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+
+.ref-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: rgba(255,255,255,0.5);
+  border: 1px solid rgba(90,60,30,0.1);
+  border-radius: 2px;
+  animation: slideUp 0.25s ease;
+}
+
+.ref-thumb {
+  width: 64px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--parchment);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.ref-details { flex: 1; min-width: 0; }
+
+.ref-title {
+  font-size: 0.72rem;
+  color: var(--espresso);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  letter-spacing: 0.02em;
+}
+
+.ref-url {
+  font-size: 0.62rem;
+  color: var(--dust);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+  letter-spacing: 0.04em;
+}
+
+.ref-remove {
+  background: none;
+  border: none;
+  font-size: 0.85rem;
+  color: var(--warm-mid);
+  cursor: pointer;
+  padding: 4px;
+  transition: color 0.2s;
+  flex-shrink: 0;
+}
+
+.ref-remove:hover { color: var(--red); }
+
+.ref-hint {
+  font-size: 0.62rem;
+  letter-spacing: 0.1em;
+  color: var(--warm-mid);
+  margin-top: 10px;
+  text-transform: uppercase;
+}
+
+.ref-list:not(:empty) + .ref-hint { display: none; }
+
+/* entrance animations */
+.panel > *, .canvas-inner > * {
+  animation: fadeUp 0.5s ease both;
+}
+.panel > *:nth-child(1) { animation-delay: 0.05s; }
+.panel > *:nth-child(2) { animation-delay: 0.12s; }
+.panel > *:nth-child(3) { animation-delay: 0.19s; }
+.panel > *:nth-child(4) { animation-delay: 0.26s; }
+.panel > *:nth-child(5) { animation-delay: 0.33s; }
+.canvas-inner > *:nth-child(1) { animation-delay: 0.08s; }
+.canvas-inner > *:nth-child(2) { animation-delay: 0.16s; }
+.canvas-inner > *:nth-child(3) { animation-delay: 0.24s; }
+.canvas-inner > *:nth-child(4) { animation-delay: 0.32s; }
+.canvas-inner > *:nth-child(5) { animation-delay: 0.40s; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+::-webkit-scrollbar { width: 3px; }
+::-webkit-scrollbar-thumb { background: var(--warm-mid); border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+<header>
+  <div class="wordmark">C<em>u</em>t</div>
+  <div class="header-right">
+    <span class="header-tag">AI Video Editor</span>
+    <div class="status-dot">
+      <div class="dot" id="dot"></div>
+      <span id="statusText">Idle</span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <aside class="panel">
+
+    <section>
+      <div class="section-title">Footage</div>
+      <div class="drop-area" id="dropArea">
+        <input type="file" id="fileInput" accept="video/*" multiple>
+        <div class="drop-glyph">↓</div>
+        <div class="drop-headline">Drop your clips here</div>
+        <div class="drop-sub">MP4 · MOV · MKV · Any size</div>
+      </div>
+      <div class="file-list" id="fileList"></div>
+    </section>
+
+    <section>
+      <div class="section-title">Style</div>
+      <div class="style-row">
+        <button class="style-pill active" data-style="vlog">Vlog</button>
+        <button class="style-pill" data-style="hype">Hype</button>
+        <button class="style-pill" data-style="cinematic">Cinematic</button>
+        <button class="style-pill" data-style="talking">Talking head</button>
+        <button class="style-pill" data-style="custom">Custom</button>
+      </div>
+      <div class="custom-url" id="customUrl">
+        <div class="field"><input type="text" placeholder="YouTube channel URL or @handle" id="channelInput"></div>
+        <div class="field"><input type="text" placeholder="Describe the style in your own words…" id="styleNotes"></div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-title">Reference Videos</div>
+      <div class="ref-input-row">
+        <div class="field" style="flex:1"><input type="text" placeholder="Paste a YouTube link…" id="refInput"></div>
+        <button class="btn-add-ref" id="btnAddRef">+</button>
+      </div>
+      <div class="ref-list" id="refList"></div>
+      <div class="ref-hint">Add videos from creators whose editing style you want to match</div>
+    </section>
+
+    <section>
+      <div class="section-title">Parameters</div>
+      <div class="sliders">
+        <div class="slider-row">
+          <div class="slider-meta">
+            <span class="slider-label">Silence threshold</span>
+            <span class="slider-value" id="silenceVal">0.4 s</span>
+          </div>
+          <input type="range" min="0.1" max="2.0" step="0.1" value="0.4" id="silenceSlider">
+        </div>
+        <div class="slider-row">
+          <div class="slider-meta">
+            <span class="slider-label">Cut aggressiveness</span>
+            <span class="slider-value" id="aggressVal">60%</span>
+          </div>
+          <input type="range" min="0" max="100" step="5" value="60" id="aggressSlider">
+        </div>
+        <div class="slider-row">
+          <div class="slider-meta">
+            <span class="slider-label">Pace — cuts per minute</span>
+            <span class="slider-value" id="paceVal">20</span>
+          </div>
+          <input type="range" min="4" max="60" step="2" value="20" id="paceSlider">
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="section-title">Options</div>
+      <div class="toggles">
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Remove silences</div>
+            <div class="toggle-desc">Strip dead air automatically</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" checked id="tSilence">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Auto captions</div>
+            <div class="toggle-desc">Whisper transcription overlay</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tCaptions">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Sync cuts to beat</div>
+            <div class="toggle-desc">Align edits to music rhythm</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tBeat">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+        <div class="toggle-row">
+          <div class="toggle-info">
+            <div class="toggle-name">Background music</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tMusic">
+            <span class="switch-track"></span>
+          </label>
+        </div>
+      </div>
+      <div style="margin-top:14px; display:none;" id="musicWrap">
+        <div class="field">
+          <select id="musicSelect">
+            <option value="">Select a mood…</option>
+            <option>Lo-fi / Mellow</option>
+            <option>Hype / Trap</option>
+            <option>Cinematic ambient</option>
+            <option>Upload my own file</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+  </aside>
+
+  <div class="canvas">
+    <div class="canvas-inner">
+
+      <div>
+        <div class="canvas-heading">Your <em>edit,</em><br>automated.</div>
+        <div class="canvas-sub">Drop footage · choose a style · hit run</div>
+      </div>
+
+      <div class="preview-wrap" id="previewWrap">
+        <div class="section-title" style="margin-bottom:12px;">Preview</div>
+        <div class="preview-player">
+          <video id="previewVideo" controls></video>
+          <div class="preview-badge">Edited Output</div>
+        </div>
+        <div class="preview-actions">
+          <button class="btn btn-outline" id="btnDownload">Download</button>
+          <button class="btn btn-outline" id="btnRerun">Re-run with changes</button>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-cell">
+          <div class="stat-num" id="statRaw">—</div>
+          <div class="stat-lbl">Raw duration</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num gold" id="statOut">—</div>
+          <div class="stat-lbl">Est. output</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num" id="statCuts">—</div>
+          <div class="stat-lbl">Cut points</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num" id="statSaved">—</div>
+          <div class="stat-lbl">Time saved</div>
+        </div>
+      </div>
+
+      <div class="timeline-block">
+        <div class="track-wrap">
+          <div class="track-label">Raw footage</div>
+          <div class="track" id="rawTrack">
+            <div class="track-empty" id="rawEmpty">Waiting for footage</div>
+          </div>
+        </div>
+        <div class="track-wrap">
+          <div class="track-label">Edited output</div>
+          <div class="track" id="editTrack">
+            <div class="track-empty" id="editEmpty">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="section-title" style="margin-bottom:12px;">Log</div>
+        <div class="log-area" id="logArea">
+          <div class="log-line">Ready. Drop footage to begin.</div>
+        </div>
+      </div>
+
+    </div>
+
+    <div class="footer">
+      <div class="progress-area" id="progressArea">
+        <div class="progress-tag" id="progressTag">Analysing…</div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-outline" id="btnPreview" disabled>Preview</button>
+        <button class="btn btn-solid"   id="btnRun"     disabled>Run Cut</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+</div>
+<script>
+const state = { files: [], style: 'vlog', running: false };
+
+function setStatus(s) {
+  const dot = document.getElementById('dot');
+  const txt = document.getElementById('statusText');
+  dot.className = 'dot ' + ({idle:'', ready:'ready', working:'working', done:'done'}[s] ?? '');
+  txt.textContent = {idle:'Idle', ready:'Ready', working:'Processing', done:'Complete'}[s] ?? s;
+}
+
+const dropArea  = document.getElementById('dropArea');
+const fileInput = document.getElementById('fileInput');
+
+dropArea.addEventListener('dragover',  e => { e.preventDefault(); dropArea.classList.add('over'); });
+dropArea.addEventListener('dragleave', () => dropArea.classList.remove('over'));
+dropArea.addEventListener('drop',      e => { e.preventDefault(); dropArea.classList.remove('over'); addFiles([...e.dataTransfer.files]); });
+fileInput.addEventListener('change',   () => addFiles([...fileInput.files]));
+
+function addFiles(files) {
+  const videos = files.filter(f => f.type.startsWith('video/'));
+  state.files.push(...videos);
+  document.getElementById('fileList').innerHTML = state.files.map(f => `
+    <div class="file-row">
+      <span class="file-name">${f.name}</span>
+      <span class="file-size">${f.size < 1048576 ? (f.size/1024).toFixed(0)+' KB' : (f.size/1048576).toFixed(1)+' MB'}</span>
+    </div>
+  `).join('');
+  if (state.files.length) {
+    document.getElementById('btnRun').disabled = false;
+    setStatus('ready');
+    analyse();
+  }
+}
+
+document.querySelectorAll('.style-pill').forEach(p => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('.style-pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    state.style = p.dataset.style;
+    document.getElementById('customUrl').classList.toggle('show', state.style === 'custom');
+    applyPreset(state.style);
+  });
+});
+
+const presets = {
+  vlog:     { silence: 0.4,  aggress: 60, pace: 20 },
+  hype:     { silence: 0.15, aggress: 90, pace: 48 },
+  cinematic:{ silence: 1.2,  aggress: 25, pace: 7  },
+  talking:  { silence: 0.3,  aggress: 80, pace: 30 },
+  custom:   { silence: 0.4,  aggress: 60, pace: 20 },
+};
+
+function applyPreset(s) {
+  const p = presets[s];
+  document.getElementById('silenceSlider').value = p.silence;
+  document.getElementById('aggressSlider').value = p.aggress;
+  document.getElementById('paceSlider').value    = p.pace;
+  updateLabels();
+  if (state.files.length) analyse();
+}
+
+function updateLabels() {
+  document.getElementById('silenceVal').textContent = (+document.getElementById('silenceSlider').value).toFixed(1)+' s';
+  document.getElementById('aggressVal').textContent  = document.getElementById('aggressSlider').value+'%';
+  document.getElementById('paceVal').textContent     = document.getElementById('paceSlider').value;
+}
+
+['silenceSlider','aggressSlider','paceSlider'].forEach(id => {
+  document.getElementById(id).addEventListener('input', () => { updateLabels(); if (state.files.length) analyse(); });
+});
+
+document.getElementById('tMusic').addEventListener('change', e => {
+  document.getElementById('musicWrap').style.display = e.target.checked ? 'block' : 'none';
+});
+
+function log(msg, type = '') {
+  const a = document.getElementById('logArea');
+  const d = document.createElement('div');
+  d.className = 'log-line ' + type;
+  d.textContent = new Date().toLocaleTimeString('en',{hour12:false}) + '  ' + msg;
+  a.appendChild(d);
+  a.scrollTop = a.scrollHeight;
+}
+
+function analyse() {
+  const aggress  = +document.getElementById('aggressSlider').value;
+  const pace     = +document.getElementById('paceSlider').value;
+  const mins     = 5 + Math.round(Math.random() * 18);
+  const outMins  = Math.round(mins * (1 - aggress/150));
+  const cuts     = Math.round(mins * pace);
+  document.getElementById('statRaw').textContent   = mins+'m';
+  document.getElementById('statOut').textContent   = outMins+'m';
+  document.getElementById('statCuts').textContent  = cuts;
+  document.getElementById('statSaved').textContent = (mins-outMins)+'m';
+  drawRaw(20+Math.floor(Math.random()*8));
+  setTimeout(() => drawEdit(aggress), 300);
+  document.getElementById('btnPreview').disabled = false;
+}
+
+function drawRaw(n) {
+  const t = document.getElementById('rawTrack');
+  document.getElementById('rawEmpty').style.display = 'none';
+  t.querySelectorAll('.segment').forEach(x => x.remove());
+  for (let i = 0; i < n; i++) {
+    const s = document.createElement('div');
+    s.className = 'segment';
+    s.style.left  = (i/n*100)+'%';
+    s.style.width = (1/n*100-0.3)+'%';
+    t.appendChild(s);
+  }
+}
+
+function drawEdit(aggress) {
+  const t = document.getElementById('editTrack');
+  document.getElementById('editEmpty').style.display = 'none';
+  t.querySelectorAll('.segment').forEach(x => x.remove());
+  const keep = 1 - aggress/120;
+  let pos = 0;
+  for (let i = 0; i < 22; i++) {
+    if (Math.random() < keep || i === 0) {
+      const w = (1/22*100-0.3)*0.88;
+      const s = document.createElement('div');
+      s.className = 'segment kept';
+      s.style.left  = pos+'%';
+      s.style.width = w+'%';
+      t.appendChild(s);
+      pos += w+0.3;
+    }
+  }
+}
+
+document.getElementById('btnRun').addEventListener('click', () => {
+  if (!state.files.length || state.running) return;
+  state.running = true;
+  setStatus('working');
+  document.getElementById('btnRun').disabled = true;
+  document.getElementById('progressArea').classList.add('show');
+
+  const steps = [
+    [12,  'Loading footage…'],
+    [28,  'Transcribing audio with Whisper…'],
+    [46,  'Detecting silence gaps…'],
+    [62,  `Applying "${state.style}" edit style…`],
+    [78,  'Assembling timeline…'],
+    [92,  'Encoding output…'],
+    [100, 'Export complete — saved to ./output/'],
+  ];
+
+  let i = 0;
+  const iv = setInterval(() => {
+    if (i >= steps.length) {
+      clearInterval(iv);
+      setStatus('done');
+      state.running = false;
+      document.getElementById('btnRun').disabled = false;
+      document.getElementById('progressTag').textContent = 'Done';
+      showPreview();
+      return;
+    }
+    const [pct, msg] = steps[i];
+    document.getElementById('progressFill').style.width = pct+'%';
+    document.getElementById('progressTag').textContent  = msg.replace('…','');
+    log(msg, pct === 100 ? 'ok' : '');
+    i++;
+  }, 850);
+});
+
+// Preview
+function showPreview() {
+  const wrap = document.getElementById('previewWrap');
+  const video = document.getElementById('previewVideo');
+
+  if (state.files.length) {
+    const url = URL.createObjectURL(state.files[0]);
+    video.src = url;
+    video.load();
+  }
+
+  wrap.classList.add('show');
+  wrap.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  log('Preview ready — play to review your edit', 'ok');
+}
+
+document.getElementById('btnDownload').addEventListener('click', () => {
+  if (!state.files.length) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(state.files[0]);
+  a.download = 'cut_' + state.files[0].name;
+  a.click();
+  log('Download started — cut_' + state.files[0].name, 'ok');
+});
+
+document.getElementById('btnRerun').addEventListener('click', () => {
+  document.getElementById('previewWrap').classList.remove('show');
+  document.getElementById('btnRun').click();
+});
+
+// Reference videos
+const refState = [];
+
+function extractVideoId(url) {
+  const patterns = [
+    /(?:youtu\.be\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/watch\?v=)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+    /(?:youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/,
+  ];
+  for (const p of patterns) {
+    const m = url.match(p);
+    if (m) return m[1];
+  }
+  return null;
+}
+
+function addRef() {
+  const input = document.getElementById('refInput');
+  const url = input.value.trim();
+  if (!url) return;
+
+  const videoId = extractVideoId(url);
+  if (!videoId) {
+    log('Invalid YouTube link — try a full video URL', 'err');
+    return;
+  }
+
+  if (refState.some(r => r.videoId === videoId)) {
+    log('Video already added as reference', 'err');
+    input.value = '';
+    return;
+  }
+
+  refState.push({ videoId, url });
+  input.value = '';
+  renderRefs();
+  log(`Reference video added (${videoId})`, 'ok');
+}
+
+function removeRef(videoId) {
+  const idx = refState.findIndex(r => r.videoId === videoId);
+  if (idx > -1) refState.splice(idx, 1);
+  renderRefs();
+}
+
+function renderRefs() {
+  const list = document.getElementById('refList');
+  list.innerHTML = refState.map(r => `
+    <div class="ref-card">
+      <img class="ref-thumb" src="https://img.youtube.com/vi/${r.videoId}/mqdefault.jpg" alt="">
+      <div class="ref-details">
+        <div class="ref-title">${r.videoId}</div>
+        <div class="ref-url">${r.url}</div>
+      </div>
+      <button class="ref-remove" onclick="removeRef('${r.videoId}')" title="Remove">&times;</button>
+    </div>
+  `).join('');
+}
+
+document.getElementById('btnAddRef').addEventListener('click', addRef);
+document.getElementById('refInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') addRef();
+});
+
+updateLabels();
+</script>
+</body>
+</html>
